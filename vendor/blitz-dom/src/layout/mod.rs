@@ -331,6 +331,13 @@ impl BaseDocument {
                         panic!("Node marked as table root but doesn't have TableContext");
                     };
                     let context = Arc::clone(context);
+                    // esMail patch: read for the min-content pass below.
+                    let is_fixed = self.nodes[dom_node_id(node_id)]
+                        .primary_styles()
+                        .is_some_and(|s| {
+                            s.clone_table_layout()
+                                == style::computed_values::table_layout::T::Fixed
+                        });
 
                     let mut table_wrapper = TableTreeWrapper {
                         doc: self,
@@ -342,8 +349,10 @@ impl BaseDocument {
                     // minimum width (CSS 2.1 17.5.2), whatever its `width` says. Mail
                     // nests `<table width="640">` in `<table width="600" align="center">`;
                     // without this the outer table stays 600 wide, is centred as such,
-                    // and its content runs off the right edge.
-                    if inputs.run_mode != taffy::RunMode::PerformHiddenLayout
+                    // and its content runs off the right edge. A fixed-layout table
+                    // keeps its width (CSS 2.1 17.5.2.1).
+                    if !is_fixed
+                        && inputs.run_mode != taffy::RunMode::PerformHiddenLayout
                         && inputs.sizing_mode == taffy::SizingMode::InherentSize
                     {
                         let min_content = compute_grid_layout(

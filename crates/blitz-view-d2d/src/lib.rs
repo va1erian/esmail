@@ -22,8 +22,12 @@
 //! Links are geometry: each layout comes with every `<a href>`'s boxes, so
 //! clicks and the hand cursor are answered on the UI thread.
 //!
-//! Nothing remote loads: only `data:` URLs (esMail's inline parts) are
-//! answered. Text selection and `:hover` styles are not implemented yet.
+//! Selection runs on the engine through Blitz's own selection, which paints
+//! the highlight; each layout carries the selected text for copying.
+//!
+//! `data:` URLs (esMail's inline parts) are answered from the URL. Remote
+//! images load only through the host's [`ImageFetcher`]; nothing else remote
+//! or local is ever read. `:hover` styles are not implemented.
 //!
 //! # On other targets
 //!
@@ -39,6 +43,8 @@ mod links;
 mod net;
 mod raster;
 mod selection;
+#[cfg(test)]
+mod table_tests;
 mod view;
 mod widget;
 
