@@ -62,7 +62,7 @@ pub(crate) struct BlitzWidget {
     layout: RefCell<Option<Layout>>,
     tiles: RefCell<HashMap<u32, Tile>>,
     /// Tiles received but not uploaded yet, with their layout. Uploading
-    /// costs milliseconds a tile (a copy, premultiplying, a device bitmap),
+    /// costs a device bitmap a tile, about a millisecond at full width,
     /// so tiles out of view go up one per frame.
     arrived: RefCell<HashMap<u32, (u64, RgbaImage)>>,
     /// Tiles of the previous page, released on the next paint (releasing
@@ -229,11 +229,11 @@ impl BlitzWidget {
         let mut tiles = self.tiles.borrow_mut();
         for index in visible.chain(next) {
             if let Some((layout, image)) = arrived.remove(&index) {
-                let id = canvas.image(&image);
+                let width = image.width;
                 let tile = Tile {
                     layout,
-                    id,
-                    width: image.width,
+                    id: canvas.image_owned(image),
+                    width,
                 };
                 if let Some(old) = tiles.insert(index, tile) {
                     canvas.forget_image(old.id);
