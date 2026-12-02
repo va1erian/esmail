@@ -10,18 +10,14 @@ use std::sync::mpsc::{Receiver, Sender};
 use win32ui::d2d::{D2dCanvas, ImageId, Interpolation, RectF};
 use win32ui::gdi::Canvas;
 use win32ui::{
-    Color, RgbaImage, CursorShape, CustomWidget, Input, Key, MouseButton, Rect as PxRect, Renderer, Size,
-    Theme, WidgetCx,
+    Color, CustomWidget, Hwnd, Input, Rect as PxRect, Renderer, RgbaImage, Size, Theme, WidgetCx,
 };
 
 use crate::engine::{Command, Output, TILE_HEIGHT, Wake};
 use crate::links::LinkTable;
 use crate::view::BlitzHtmlViewEvent;
 
-/// How many device-independent pixels one wheel notch scrolls.
-const WHEEL_LINE_DIP: f32 = 60.0;
-/// How many device-independent pixels one arrow-key press scrolls.
-const KEY_LINE_DIP: f32 = 40.0;
+mod input;
 /// The most tile pixels kept uploaded, in bytes. A typical message fits
 /// whole, so scrolling back never redraws a tile; past it, the tiles
 /// farthest from the viewport go first.
@@ -51,6 +47,8 @@ struct Layout {
     /// The page's height in device pixels.
     height: u32,
     links: Arc<LinkTable>,
+    /// The selected text, for copying.
+    selection: Option<String>,
 }
 
 /// All mutable state lives in `Cell`/`RefCell` fields because the win32ui
@@ -79,6 +77,10 @@ pub(crate) struct BlitzWidget {
     viewport_height: Cell<f32>,
     scale: Cell<f32>,
     stats: Cell<TileStats>,
+    /// The last left-button press, for drags and multi-clicks.
+    press: Cell<Option<input::Press>>,
+    /// The window copying puts on the clipboard as its owner.
+    clipboard_owner: Hwnd,
 }
 
 impl BlitzWidget {
@@ -87,6 +89,7 @@ impl BlitzWidget {
         rx: Receiver<(u64, Output)>,
         wake: Wake,
         scale: f32,
+        clipboard_owner: Hwnd,
     ) -> BlitzWidget {
         BlitzWidget {
             tx,
@@ -104,6 +107,8 @@ impl BlitzWidget {
             viewport_height: Cell::new(0.0),
             scale: Cell::new(scale),
             stats: Cell::new(TileStats::default()),
+            press: Cell::new(None),
+            clipboard_owner,
         }
     }
 
@@ -113,7 +118,9 @@ impl BlitzWidget {
         self.page.set(page);
         let _ = self.tx.send(Command::Load { page, html });
         self.layout.borrow_mut().take();
-        self.discarded.borrow_mut().extend(self.tiles.borrow_mut().drain().map(|(_, t)| t.id));
+        self.discarded
+            .borrow_mut()
+            .extend(self.tiles.borrow_mut().drain().map(|(_, t)| t.id));
         self.arrived.borrow_mut().clear();
         self.requested.borrow_mut().clear();
         self.scroll.set(0.0);
@@ -121,13 +128,17 @@ impl BlitzWidget {
 
     pub(crate) fn set_background(&self, color: Color) {
         self.background.set(color);
-        let _ = self.tx.send(Command::Background([color.r, color.g, color.b]));
+        let _ = self
+            .tx
+            .send(Command::Background([color.r, color.g, color.b]));
     }
 
     /// Whether the page is laid out and every visible tile is current.
     pub(crate) fn is_ready(&self) -> bool {
         let layout = self.layout.borrow();
-        let Some(layout) = layout.as_ref() else { return false };
+        let Some(layout) = layout.as_ref() else {
+            return false;
+        };
         let tiles = self.tiles.borrow();
         self.visible_tiles(layout.height)
             .all(|i| tiles.get(&i).is_some_and(|t| t.layout == layout.id))
@@ -163,7 +174,8 @@ impl BlitzWidget {
     }
 
     fn scroll_by(&self, delta: f32) {
-        self.scroll.set((self.scroll.get() + delta).clamp(0.0, self.max_scroll()));
+        self.scroll
+            .set((self.scroll.get() + delta).clamp(0.0, self.max_scroll()));
     }
 
     /// Takes in the engine's output: a new layout makes every tile stale (they
@@ -177,11 +189,25 @@ impl BlitzWidget {
                 continue;
             }
             match output {
-                Output::Layout { layout, height, links } => {
-                    *self.layout.borrow_mut() = Some(Layout { id: layout, height, links });
+                Output::Layout {
+                    layout,
+                    height,
+                    links,
+                    selection,
+                } => {
+                    *self.layout.borrow_mut() = Some(Layout {
+                        id: layout,
+                        height,
+                        links,
+                        selection,
+                    });
                     self.requested.borrow_mut().clear();
                 }
-                Output::Tile { layout, index, image } => {
+                Output::Tile {
+                    layout,
+                    index,
+                    image,
+                } => {
                     self.arrived.borrow_mut().insert(index, (layout, image));
                 }
             }
@@ -190,7 +216,9 @@ impl BlitzWidget {
 
     /// Uploads the arrived tiles in view, and one more, the nearest.
     fn upload(&self, canvas: &mut D2dCanvas) {
-        let Some(height) = self.layout.borrow().as_ref().map(|l| l.height) else { return };
+        let Some(height) = self.layout.borrow().as_ref().map(|l| l.height) else {
+            return;
+        };
         let visible = self.visible_tiles(height);
         let mut arrived = self.arrived.borrow_mut();
         let next = arrived
@@ -202,7 +230,11 @@ impl BlitzWidget {
         for index in visible.chain(next) {
             if let Some((layout, image)) = arrived.remove(&index) {
                 let id = canvas.image(&image);
-                let tile = Tile { layout, id, width: image.width };
+                let tile = Tile {
+                    layout,
+                    id,
+                    width: image.width,
+                };
                 if let Some(old) = tiles.insert(index, tile) {
                     canvas.forget_image(old.id);
                 }
@@ -219,7 +251,9 @@ impl BlitzWidget {
     /// first, as far out as the budget allows; drops the tiles beyond it.
     fn request_tiles(&self, canvas: &mut D2dCanvas) {
         let layout = self.layout.borrow();
-        let Some(layout) = layout.as_ref() else { return };
+        let Some(layout) = layout.as_ref() else {
+            return;
+        };
         let width = self.viewport.get().0 as usize;
         let budget = (TILE_BUDGET_BYTES / (width * TILE_HEIGHT as usize * 4).max(1)).max(1) as u32;
         let count = layout.height.div_ceil(TILE_HEIGHT).max(1);
@@ -271,12 +305,23 @@ impl BlitzWidget {
                 // At its own pixel size, so it maps 1:1 onto device pixels
                 // even when the view's width in DIPs is fractional there.
                 let dest = |width: u32| {
-                    RectF::new(0.0, top / scale, width as f32 / scale, (top + TILE_HEIGHT as f32) / scale)
+                    RectF::new(
+                        0.0,
+                        top / scale,
+                        width as f32 / scale,
+                        (top + TILE_HEIGHT as f32) / scale,
+                    )
                 };
                 match tiles.get(&index) {
                     Some(tile) => {
                         complete &= tile.layout == layout.id;
-                        canvas.draw_image(tile.id, dest(tile.width), None, 1.0, Interpolation::Nearest);
+                        canvas.draw_image(
+                            tile.id,
+                            dest(tile.width),
+                            None,
+                            1.0,
+                            Interpolation::Nearest,
+                        );
                     }
                     None => complete = false,
                 }
@@ -286,39 +331,6 @@ impl BlitzWidget {
         stats.frames += 1;
         stats.incomplete += u64::from(!complete);
         self.stats.set(stats);
-    }
-
-    /// The page point (CSS pixels) under a client point in device pixels.
-    fn page_point(&self, x: i32, y: i32) -> (f32, f32) {
-        let scale = self.scale.get();
-        (x as f32 / scale, y as f32 / scale + self.scroll.get())
-    }
-
-    fn href_at(&self, x: i32, y: i32) -> Option<String> {
-        let (x, y) = self.page_point(x, y);
-        let layout = self.layout.borrow();
-        layout.as_ref()?.links.href_at(x, y).map(str::to_string)
-    }
-
-    fn scroll_key(&self, key: Key) -> bool {
-        let page = self.viewport_height.get();
-        let delta = if key == Key::DOWN {
-            KEY_LINE_DIP
-        } else if key == Key::UP {
-            -KEY_LINE_DIP
-        } else if key == Key::PAGE_DOWN || key == Key::SPACE {
-            page
-        } else if key == Key::PAGE_UP {
-            -page
-        } else if key == Key::HOME {
-            -self.scroll.get()
-        } else if key == Key::END {
-            self.max_scroll() - self.scroll.get()
-        } else {
-            return false;
-        };
-        self.scroll_by(delta);
-        true
     }
 }
 
@@ -345,10 +357,15 @@ impl CustomWidget for BlitzWidget {
         if viewport != self.viewport.get() {
             self.viewport.set(viewport);
             let (width, height, scale) = viewport;
-            let _ = self.tx.send(Command::Viewport { width, height, scale });
+            let _ = self.tx.send(Command::Viewport {
+                width,
+                height,
+                scale,
+            });
         }
         self.poll(canvas);
-        self.scroll.set(self.scroll.get().clamp(0.0, self.max_scroll()));
+        self.scroll
+            .set(self.scroll.get().clamp(0.0, self.max_scroll()));
         self.upload(canvas);
         self.request_tiles(canvas);
         canvas.clear(self.background.get());
@@ -356,32 +373,7 @@ impl CustomWidget for BlitzWidget {
     }
 
     fn input(&self, input: Input, cx: &mut WidgetCx<BlitzHtmlViewEvent>) {
-        match input {
-            Input::MouseWheel { delta, horizontal: false, .. } => {
-                self.scroll_by(-delta as f32 / 120.0 * WHEEL_LINE_DIP);
-                cx.invalidate();
-            }
-            Input::MouseDown { button: MouseButton::Left, .. } => cx.focus(),
-            Input::MouseMove { x, y, .. } => {
-                let cursor = match self.href_at(x, y) {
-                    Some(_) => CursorShape::Hand,
-                    None => CursorShape::Arrow,
-                };
-                cx.cursor(cursor);
-            }
-            Input::MouseUp { x, y, button: MouseButton::Left, .. } => {
-                if let Some(href) = self.href_at(x, y) {
-                    cx.emit(BlitzHtmlViewEvent::LinkClicked(href));
-                }
-            }
-            Input::MouseLeave => cx.cursor(CursorShape::Arrow),
-            Input::KeyDown { key, .. } => {
-                if self.scroll_key(key) {
-                    cx.invalidate();
-                }
-            }
-            _ => {}
-        }
+        self.handle_input(input, cx);
     }
 
     fn preferred_size(&self, _dpi: u32) -> Option<Size> {
