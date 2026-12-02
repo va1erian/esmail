@@ -156,8 +156,15 @@ pub fn walk_tree(indent: usize, node: &Node) {
 /// Parse an SVG image.
 #[cfg(feature = "svg")]
 pub(crate) fn parse_svg_image(source: &[u8]) -> Result<crate::node::SvgImageData, usvg::Error> {
+    // esMail patch: usvg's default resolver treats an `<image href>` as a
+    // file path and reads it, so mail could make us open local files or UNC
+    // shares (leaking credentials). Only `data:` images are resolved.
     let options = usvg::Options {
         fontdb: Arc::clone(&*FONT_DB),
+        image_href_resolver: usvg::ImageHrefResolver {
+            resolve_data: usvg::ImageHrefResolver::default_data_resolver(),
+            resolve_string: Box::new(|_, _| None),
+        },
         ..Default::default()
     };
     crate::node::SvgImageData::from_data(source, &options)
@@ -180,6 +187,23 @@ impl ToColorColor for AbsoluteColor {
 #[cfg(all(test, feature = "svg"))]
 mod svg_tests {
     use super::parse_svg_image;
+
+    #[test]
+    fn an_image_href_never_reads_a_file() {
+        let path = std::env::temp_dir().join("blitz-dom-svg-href-test.svg");
+        std::fs::write(
+            &path,
+            r#"<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><rect width="1" height="1"/></svg>"#,
+        )
+        .unwrap();
+        let src = format!(
+            r#"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><image href="{}" width="10" height="10"/></svg>"#,
+            path.display()
+        );
+        let svg = parse_svg_image(src.as_bytes()).unwrap();
+        let _ = std::fs::remove_file(&path);
+        assert!(!svg.tree.root().has_children());
+    }
 
     #[test]
     fn missing_height_is_computed_from_width_and_viewbox_ratio() {
