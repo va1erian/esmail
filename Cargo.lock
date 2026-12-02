@@ -426,8 +426,6 @@ dependencies = [
 [[package]]
 name = "blitz-dom"
 version = "0.3.0-beta.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "71df97b78e3dbfd863358644e55b7b694902c187048fa0952e5e14788fdc1add"
 dependencies = [
  "app_units",
  "atomic_refcell",
@@ -529,11 +527,12 @@ dependencies = [
  "blitz-paint",
  "blitz-traits",
  "env_logger",
+ "esmail",
+ "fontique",
  "image",
  "kurbo",
  "litehtml-view-d2d",
  "log",
- "mailparse",
  "peniko",
  "png 0.17.16",
  "url",
@@ -1233,11 +1232,11 @@ name = "esmail-win32"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "blitz-view-d2d",
  "chrono",
  "env_logger",
  "esmail",
  "esmail-glue",
- "litehtml-view-d2d",
  "log",
  "mail-mock-server",
  "opener",
