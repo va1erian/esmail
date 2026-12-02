@@ -26,7 +26,7 @@ ureq = { workspace = true, features = ["rustls"] }
 # Windows-only: the Direct2D/DirectWrite backend, the widget host, and the
 # HTML reading pane.
 [target.'cfg(windows)'.dependencies]
-litehtml-view-d2d = { path = "../litehtml-view-d2d" }
+blitz-view-d2d = { path = "../blitz-view-d2d" }
 win32ui = { git = "https://github.com/va1erian/win32ui.git", branch = "main" }
 # Attachment save-as/add dialogs.
 rfd.workspace = true
