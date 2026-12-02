@@ -81,32 +81,32 @@ impl App {
 
     fn fetch_body(&mut self, (account, mailbox, uid): BodyKey, req_id: u64) {
         if !self.core.send(account, ImapCommand::FetchBody { mailbox, uid, req_id }) {
+            self.bodies.reset();
             self.account_unavailable(account);
         }
     }
 
     /// A body (or its failure) came back: show it if it is still the message
     /// the user wants, and start the next wanted fetch.
-    pub(super) fn body_arrived(&mut self, account: usize, uid: u32, req_id: u64, outcome: std::result::Result<(String, Vec<Attachment>), String>) {
-        let Some(mailbox) = self.selected_in.as_ref().map(|folder| folder.mailbox.clone()) else { return };
-        let finished = self.bodies.finished(&(account, mailbox.clone(), uid), req_id);
-        if finished.show {
-            if let Some(header) = self.selected.clone() {
-                match outcome {
-                    Ok((html, attachments)) => {
-                        self.core.cache().index_mail(account, &mailbox, header.clone(), html.clone(), attachments.clone());
-                        self.allow_images_for(&header);
-                        self.reader.show_message(header, html, attachments);
-                        self.set_status("Ready");
-                    }
-                    Err(error) => {
-                        let text = format!("Could not load this message: {error}");
-                        self.reader.show_notice(&text);
-                        self.set_status(&format!("Error: {text}"));
-                    }
+    pub(super) fn body_arrived(&mut self, req_id: u64, outcome: std::result::Result<(String, Vec<Attachment>), String>) {
+        let finished = self.bodies.finished(req_id);
+        if let Some((account, mailbox, _)) = finished.show
+            && let Some(header) = self.selected.clone()
+        {
+            match outcome {
+                Ok((html, attachments)) => {
+                    self.core.cache().index_mail(account, &mailbox, header.clone(), html.clone(), attachments.clone());
+                    self.allow_images_for(&header);
+                    self.reader.show_message(header, html, attachments);
+                    self.set_status("Ready");
                 }
-                self.message_shown = true;
+                Err(error) => {
+                    let text = format!("Could not load this message: {error}");
+                    self.reader.show_notice(&text);
+                    self.set_status(&format!("Error: {text}"));
+                }
             }
+            self.message_shown = true;
         }
         if let Some((key, id)) = finished.next {
             self.fetch_body(key, id);

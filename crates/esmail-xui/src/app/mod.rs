@@ -154,7 +154,7 @@ impl Mail {
         self.core = None;
         self.open = None;
         self.selected = None;
-        self.bodies.cancel();
+        self.bodies.reset();
         self.message_sort.clear(&self.message_list);
         self.folders = FolderTree::new(
             self.config

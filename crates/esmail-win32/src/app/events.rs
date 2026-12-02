@@ -137,8 +137,8 @@ impl App {
             ImapEvent::Headers { mailbox, headers, page, total_pages, req_id, .. } => {
                 self.apply_headers(account, &mailbox, req_id, page, total_pages, headers);
             }
-            ImapEvent::Body { uid, html, attachments, req_id } => self.body_arrived(account, uid, req_id, Ok((html, attachments))),
-            ImapEvent::BodyFailed { uid, req_id, error } => self.body_arrived(account, uid, req_id, std::result::Result::Err(error)),
+            ImapEvent::Body { html, attachments, req_id, .. } => self.body_arrived(req_id, Ok((html, attachments))),
+            ImapEvent::BodyFailed { req_id, error, .. } => self.body_arrived(req_id, std::result::Result::Err(error)),
             ImapEvent::FlagsUpdated { mailbox, uid, flags, .. } => {
                 self.action_finished();
                 self.flags_updated(account, &mailbox, uid, flags);

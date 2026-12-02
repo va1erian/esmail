@@ -29,8 +29,9 @@ impl Latest {
 /// What to do with a body reply, and what to fetch next.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Finished<K> {
-    /// The reply is for the message the user is looking at: show it.
-    pub show: bool,
+    /// The message the reply is for, when it is the one the user is looking
+    /// at: show it.
+    pub show: Option<K>,
     /// The message to fetch now that the connection is free, with its request id.
     pub next: Option<(K, u64)>,
 }
@@ -66,15 +67,25 @@ impl<K: Clone + PartialEq> BodyLoads<K> {
         self.wanted = None;
     }
 
-    /// A reply (body or failure) for request `id` arrived.
-    pub fn finished(&mut self, key: &K, id: u64) -> Finished<K> {
-        if self.in_flight.as_ref().is_none_or(|(k, i)| k != key || *i != id) {
-            return Finished { show: false, next: None };
-        }
+    /// Forgets the fetch in flight and the selection: the request could not
+    /// be sent, or the connection that would answer it is gone. Ids keep
+    /// counting, so a late reply to the old request is still ignored.
+    pub fn reset(&mut self) {
         self.in_flight = None;
-        let show = self.wanted.as_ref() == Some(key);
-        let next = if show { None } else { self.start_wanted() };
-        Finished { show, next }
+        self.wanted = None;
+    }
+
+    /// A reply (body or failure) for request `id` arrived. Matched by id
+    /// alone: the caller's idea of where the message lives may have moved on
+    /// (another folder opened), and the fetch must end all the same.
+    pub fn finished(&mut self, id: u64) -> Finished<K> {
+        let Some((key, _)) = self.in_flight.take_if(|(_, i)| *i == id) else {
+            return Finished { show: None, next: None };
+        };
+        if self.wanted.as_ref() == Some(&key) {
+            return Finished { show: Some(key), next: None };
+        }
+        Finished { show: None, next: self.start_wanted() }
     }
 
     fn start_wanted(&mut self) -> Option<(K, u64)> {
@@ -114,26 +125,26 @@ mod tests {
         assert_eq!(loads.want(2), None);
         assert_eq!(loads.want(3), None);
 
-        let done = loads.finished(&1, first);
-        assert!(!done.show, "message 1 is no longer selected");
+        let done = loads.finished(first);
+        assert_eq!(done.show, None, "message 1 is no longer selected");
         let (key, id) = done.next.expect("the latest selection is fetched next");
         assert_eq!(key, 3);
-        assert!(loads.finished(&3, id).show);
+        assert_eq!(loads.finished(id).show, Some(3));
     }
 
     #[test]
     fn a_reply_for_the_selected_message_is_shown_and_starts_nothing() {
         let mut loads = BodyLoads::default();
         let (_, id) = loads.want(1u32).unwrap();
-        assert_eq!(loads.finished(&1, id), Finished { show: true, next: None });
+        assert_eq!(loads.finished(id), Finished { show: Some(1), next: None });
     }
 
     #[test]
     fn a_reply_that_matches_no_request_is_ignored() {
         let mut loads = BodyLoads::default();
         let (_, id) = loads.want(1u32).unwrap();
-        assert_eq!(loads.finished(&1, id + 1), Finished { show: false, next: None });
-        assert_eq!(loads.finished(&2, id), Finished { show: false, next: None });
+        assert_eq!(loads.finished(id + 1), Finished { show: None, next: None });
+        assert_eq!(loads.finished(id), Finished { show: Some(1), next: None });
     }
 
     #[test]
@@ -141,8 +152,29 @@ mod tests {
         let mut loads = BodyLoads::default();
         let (_, id) = loads.want(1u32).unwrap();
         loads.cancel();
-        assert_eq!(loads.finished(&1, id), Finished { show: false, next: None });
+        assert_eq!(loads.finished(id), Finished { show: None, next: None });
         assert_eq!(loads.want(1), Some((1, 2)), "selecting it again fetches it again");
+    }
+
+    #[test]
+    fn a_fetch_ends_even_when_its_folder_was_left() {
+        let mut loads = BodyLoads::default();
+        let (_, id) = loads.want((0u32, "INBOX")).unwrap();
+        loads.cancel();
+        assert_eq!(loads.want((0, "Sent")), None, "waits for the INBOX fetch");
+        let next = loads.finished(id).next;
+        assert_eq!(next.map(|(key, _)| key), Some((0, "Sent")));
+    }
+
+    #[test]
+    fn after_a_reset_the_next_selection_is_fetched_and_old_replies_ignored() {
+        let mut loads = BodyLoads::default();
+        let (_, old) = loads.want(1u32).unwrap();
+        loads.reset();
+        let (_, id) = loads.want(1).expect("fetched again");
+        assert_ne!(id, old);
+        assert_eq!(loads.finished(old), Finished { show: None, next: None });
+        assert_eq!(loads.finished(id).show, Some(1));
     }
 
     #[test]
