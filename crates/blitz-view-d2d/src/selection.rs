@@ -75,10 +75,7 @@ pub(crate) fn selected_text(doc: &BaseDocument) -> Option<String> {
         .into_iter()
         .filter_map(|(node, start, end)| text_of(doc, node)?.get(start..end))
         .collect();
-    let text = lines.join(
-        "
-",
-    );
+    let text = lines.join("\n");
     (!text.trim().is_empty()).then_some(text)
 }
 
@@ -148,7 +145,9 @@ mod tests {
     use crate::net::Images;
     use crate::{fonts, raster};
 
-    const PAGE: &str = "<!doctype html><body style='margin:0;font:20px Arial'>        <p style='margin:0'>First paragraph here</p>        <p style='margin:0'>Second words</p></body>";
+    const PAGE: &str = "<!doctype html><body style='margin:0;font:20px Arial'>\
+        <p style='margin:0'>First paragraph here</p>\
+        <p style='margin:0'>Second words</p></body>";
 
     fn page() -> blitz_dom::BaseDocument {
         let mut doc = raster::document(
@@ -179,11 +178,7 @@ mod tests {
         assert_eq!(selected_text(&doc), None);
         assert!(apply(&mut doc, Select::DragTo { x: 60.0, y: 32.0 }));
         let text = selected_text(&doc).unwrap();
-        assert_eq!(
-            text,
-            "First paragraph here
-Secon"
-        );
+        assert_eq!(text, "First paragraph here\nSecon");
     }
 
     #[test]
@@ -196,11 +191,7 @@ Secon"
         apply(&mut doc, Select::All);
         let all = selected_text(&doc).unwrap();
         assert!(
-            all.starts_with("First")
-                && all.ends_with(
-                    "here
-Second words"
-                ),
+            all.starts_with("First") && all.ends_with("here\nSecond words"),
             "{all:?}"
         );
     }
