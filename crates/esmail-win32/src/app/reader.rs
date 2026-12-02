@@ -5,7 +5,7 @@ use esmail::imap::MailHeader;
 use esmail::render::Attachment;
 use std::sync::Arc;
 
-use litehtml_view_d2d::{HtmlView, HtmlViewEvent, ImageFetcher};
+use blitz_view_d2d::{BlitzHtmlView, BlitzHtmlViewEvent, ImageFetcher};
 use win32ui::prelude::*;
 
 use esmail_win32::core_glue::images;
@@ -23,7 +23,7 @@ enum Content {
 }
 
 pub struct Reader {
-    view: HtmlView<Msg>,
+    view: BlitzHtmlView<Msg>,
     appearance: Appearance,
     content: Content,
     /// Whether remote images are being fetched.
@@ -33,12 +33,12 @@ pub struct Reader {
 impl Reader {
     pub fn new(ui: &mut Ui<Msg>, palette: Palette) -> win32ui::Result<Reader> {
         let appearance = Appearance { palette, original_colours: false };
-        let view = HtmlView::new(
+        let view = BlitzHtmlView::new(
             ui,
             reading::notice("", None, &palette),
             || Msg::Frame,
             |event| match event {
-                HtmlViewEvent::LinkClicked(href) => Some(Msg::Link(href)),
+                BlitzHtmlViewEvent::LinkClicked(href) => Some(Msg::Link(href)),
             },
         )?;
         let reader = Reader { view, appearance, content: Content::Notice(String::new(), None), remote_images: false };
