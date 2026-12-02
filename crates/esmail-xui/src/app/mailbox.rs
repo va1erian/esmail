@@ -166,13 +166,26 @@ impl Mail {
         }
     }
 
-    fn command(&self, account: usize, command: ImapCommand) {
+    /// Sends `command` to `account`'s session; returns whether it went.
+    fn command(&self, account: usize, command: ImapCommand) -> bool {
         let sent = self
             .core
             .as_ref()
             .is_some_and(|core| core.send(account, command));
         if !sent {
             self.set_status("That account is not connected.");
+        }
+        sent
+    }
+
+    fn fetch_body(&mut self, account: usize, mailbox: String, uid: u32, req_id: u64) {
+        let command = ImapCommand::FetchBody {
+            mailbox,
+            uid,
+            req_id,
+        };
+        if !self.command(account, command) {
+            self.bodies.reset();
         }
     }
 
@@ -328,14 +341,7 @@ impl Mail {
         self.selected_body.clear();
         self.set_status("Loading message...");
         if let Some(((account, mailbox, uid), req_id)) = self.bodies.want(key) {
-            self.command(
-                account,
-                ImapCommand::FetchBody {
-                    mailbox,
-                    uid,
-                    req_id,
-                },
-            );
+            self.fetch_body(account, mailbox, uid, req_id);
         }
     }
 
@@ -346,12 +352,10 @@ impl Mail {
         req_id: u64,
         outcome: Result<(String, Vec<Attachment>), String>,
     ) {
-        let Some((folder, header)) = self.selected.clone() else {
-            return;
-        };
-        let key = (account, folder.mailbox.clone(), uid);
-        let finished = self.bodies.finished(&key, req_id);
-        if finished.show && folder.account == account && header.uid == uid {
+        let finished = self.bodies.finished(req_id);
+        if let Some((folder, header)) = self.selected.clone().filter(|(folder, header)| {
+            finished.show.is_some() && folder.account == account && header.uid == uid
+        }) {
             match outcome {
                 Ok((html, attachments)) => {
                     self.core_cache(|cache| {
@@ -375,14 +379,7 @@ impl Mail {
             }
         }
         if let Some(((account, mailbox, uid), req_id)) = finished.next {
-            self.command(
-                account,
-                ImapCommand::FetchBody {
-                    mailbox,
-                    uid,
-                    req_id,
-                },
-            );
+            self.fetch_body(account, mailbox, uid, req_id);
         }
     }
 }
