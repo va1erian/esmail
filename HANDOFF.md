@@ -35,14 +35,18 @@ crates/esmail-win32/src/app/ the native Windows frontend
 crates/esmail-glue/           adapters over the core, shared by the win32 and LazyOS apps
                              (re-exported by esmail-win32 as `core_glue`)
 crates/esmail-win32/src/message_list/  the reusable, virtualized message list widget
-crates/litehtml-view-d2d/    the Direct2D/DirectWrite message-body webview
+crates/blitz-view-d2d/       the message-body webview: Blitz layout, tiles shown through Direct2D
+crates/litehtml-view-d2d/    the previous litehtml webview, kept for comparison
+crates/esmail-xui/           an xui frontend prototype
+vendor/blitz-dom/            blitz-dom with esMail's layout fixes (see its ESMAIL-PATCHES.md)
 crates/mail-mock-server/     in-process IMAP + SMTP server for tests
 crates/esmail/tests/fixtures/  redacted .eml test cases (+ README)
 ```
 
 The egui/eframe frontend is **not** in this repository any more; it lives at
 [va1erian/esmail-egui](https://github.com/va1erian/esmail-egui), built on this
-core. A message-body render is measured with `litehtml-view-d2d`'s own example.
+core. A message-body render is measured, and compared with litehtml, with
+`blitz-view-d2d`'s `compare` example.
 
 ## Verify visual work by looking at it
 
