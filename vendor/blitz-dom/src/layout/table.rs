@@ -243,38 +243,53 @@ pub(crate) fn collect_table_cells(
             });
 
             let children = std::mem::take(&mut doc.nodes[node_id].children);
-            let mut after_block = false;
+            // The cells of the current run of stacked blocks.
+            let mut run: Range<usize> = 0..0;
             for child_id in children.iter().copied() {
-                // esMail patch: a block, flex or grid box in a row is laid
-                // out as a cell. CSS 2.1 17.2.1 wraps consecutive ones in one
-                // anonymous cell, stacking them; each gets a grid row of its
-                // own here (repeating the row, which paint pairs with each
-                // track). Upstream drops them, and mail's mobile styles
+                // esMail patch: an element in a row that is not a cell is
+                // laid out as one. CSS 2.1 17.2.1 wraps consecutive ones in
+                // an anonymous cell; here a block-level one after another
+                // gets a grid row of its own (repeating the row, which paint
+                // pairs with each track), and every other cell covering the
+                // row spans it too. Inline-level ones sit side by side.
+                // Upstream drops them, and mail's mobile styles
                 // (`td { display: block }`) then empty the whole layout.
-                if is_block_level_box(&doc.nodes[child_id]) {
-                    if after_block {
-                        *row += 1;
-                        *col = 0;
-                        rows.push(TableRow {
-                            node_id,
-                            height: 0.0,
-                        });
+                match box_level(&doc.nodes[child_id]) {
+                    Some(level) => {
+                        if level == DisplayOutside::Block && !run.is_empty() {
+                            span_inserted_row(&mut cells[..run.start], *row);
+                            *row += 1;
+                            *col = 0;
+                            rows.push(TableRow {
+                                node_id,
+                                height: 0.0,
+                            });
+                        }
+                        if level != DisplayOutside::Block || run.is_empty() {
+                            run = cells.len()..cells.len();
+                        }
+                        push_cell(
+                            doc,
+                            child_id,
+                            is_fixed,
+                            border_collapse,
+                            row,
+                            col,
+                            cells,
+                            columns,
+                            first_cell_border,
+                        );
+                        run.end = if level == DisplayOutside::Block {
+                            cells.len()
+                        } else {
+                            run.start
+                        };
+                        continue;
                     }
-                    after_block = true;
-                    push_cell(
-                        doc,
-                        child_id,
-                        is_fixed,
-                        border_collapse,
-                        row,
-                        col,
-                        cells,
-                        columns,
-                        first_cell_border,
-                    );
-                    continue;
+                    // Whitespace and comments do not end a run.
+                    None if doc.nodes[child_id].is_element() => run = 0..0,
+                    None => {}
                 }
-                after_block = false;
                 collect_table_cells(
                     doc,
                     child_id,
@@ -513,18 +528,37 @@ fn push_cell(
     *col += colspan;
 }
 
-/// Whether `node` is an element displayed as a block, flex or grid box.
-fn is_block_level_box(node: &Node) -> bool {
-    node.is_element()
-        && node.primary_styles().is_some_and(|s| {
-            let display = s.clone_display();
-            display.outside() != DisplayOutside::None
-                && matches!(
-                    display.inside(),
-                    DisplayInside::Flow
-                        | DisplayInside::FlowRoot
-                        | DisplayInside::Flex
-                        | DisplayInside::Grid
-                )
-        })
+/// How a row's element child that is not a cell is laid out: `Block` for a
+/// block, flex or grid box, `Inline` for its inline-level form, `None` when
+/// it is not such a box (a cell, a text node, `display: none`).
+fn box_level(node: &Node) -> Option<DisplayOutside> {
+    if !node.is_element() {
+        return None;
+    }
+    let display = node.primary_styles()?.clone_display();
+    let boxed = matches!(
+        display.inside(),
+        DisplayInside::Flow | DisplayInside::FlowRoot | DisplayInside::Flex | DisplayInside::Grid
+    );
+    match display.outside() {
+        DisplayOutside::Block if boxed => Some(DisplayOutside::Block),
+        DisplayOutside::Inline if boxed => Some(DisplayOutside::Inline),
+        _ => None,
+    }
+}
+
+/// Makes every cell in `cells` that covers grid row `row` also span the row
+/// inserted after it.
+fn span_inserted_row(cells: &mut [TableCell], row: u16) {
+    for cell in cells {
+        let placement = &mut cell.style.grid_row;
+        if let (taffy::GridPlacement::Line(start), taffy::GridPlacement::Span(span)) =
+            (&placement.start, &mut placement.end)
+        {
+            let start = start.as_i16() as i32;
+            if start <= row as i32 && (row as i32) < start + *span as i32 {
+                *span += 1;
+            }
+        }
+    }
 }
