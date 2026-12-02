@@ -129,3 +129,8 @@ lto = true          # Link Time Optimization (further reduces size, increases bu
 codegen-units = 1   # Single codegen unit for better optimization
 panic = "abort"     # No unwinding on panic
 strip = true        # Automatically strip symbols from the binary
+
+# Blitz's DOM and layout with esMail's fixes for real-world mail (see
+# vendor/blitz-dom/ESMAIL-PATCHES.md); same release as the rest of Blitz.
+[patch.crates-io]
+blitz-dom = { path = "vendor/blitz-dom" }
