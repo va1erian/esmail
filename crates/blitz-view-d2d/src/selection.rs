@@ -50,8 +50,10 @@ pub(crate) fn apply(doc: &mut BaseDocument, select: Select) -> bool {
         },
         Select::DragTo { x, y } => match doc.find_text_position(x, y) {
             Some((node, offset)) => {
+                // Most moves stay within a character: no need to repaint.
+                let before = doc.get_text_selection_ranges();
                 doc.update_selection_focus(node, offset);
-                true
+                doc.get_text_selection_ranges() != before
             }
             None => false,
         },

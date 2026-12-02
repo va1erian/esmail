@@ -56,8 +56,11 @@ impl Images {
     /// Switches to `page`: what was fetched for the last one is forgotten, and
     /// its fetches still queued are dropped.
     pub(crate) fn start_page(&self, page: u64) {
+        // Under the cache's lock, so a fetch finishing for the last page
+        // cannot slip its image into this one's cache.
+        let mut cache = lock(&self.cache);
         self.page.store(page, Ordering::SeqCst);
-        lock(&self.cache).clear();
+        cache.clear();
     }
 
     /// The net provider for a document of `page`.
@@ -69,11 +72,13 @@ impl Images {
     }
 
     fn fetch(self: &Arc<Self>, page: u64, url: String, handler: Box<dyn NetHandler>) {
-        if let Some(bytes) = lock(&self.cache).get(&url) {
-            return handler.bytes(url, bytes.clone());
-        }
         if lock(&self.fetcher).is_none() {
             return handler.bytes(url, Bytes::new());
+        }
+        // The handler decodes the image: not under the cache's lock.
+        let cached = lock(&self.cache).get(&url).cloned();
+        if let Some(bytes) = cached {
+            return handler.bytes(url, bytes);
         }
         let mut jobs = lock(&self.jobs);
         let jobs = jobs.get_or_insert_with(|| self.start_threads());
@@ -112,8 +117,11 @@ fn fetch_loop(jobs: &Mutex<Receiver<Job>>, images: &Weak<Images>) {
         let bytes = fetcher
             .and_then(|fetch| fetch(&job.url))
             .map_or_else(Bytes::new, Bytes::from);
-        if !bytes.is_empty() && job.page == images.page.load(Ordering::SeqCst) {
-            lock(&images.cache).insert(job.url.clone(), bytes.clone());
+        if !bytes.is_empty() {
+            let mut cache = lock(&images.cache);
+            if job.page == images.page.load(Ordering::SeqCst) {
+                cache.insert(job.url.clone(), bytes.clone());
+            }
         }
         job.handler.bytes(job.url, bytes);
     }
