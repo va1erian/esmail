@@ -233,7 +233,7 @@ impl App {
 
     /// Empties the list and the reading pane, and forgets the open folder.
     fn clear_view(&mut self, ui: &Ui<Msg>) {
-        self.bodies.cancel();
+        self.bodies.reset();
         self.selected = None;
         self.selected_in = None;
         self.seen.cancel(ui);
