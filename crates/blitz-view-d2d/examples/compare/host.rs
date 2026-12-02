@@ -6,7 +6,6 @@ use litehtml_view_d2d::{HtmlView, HtmlViewEvent};
 use win32ui::prelude::*;
 
 use crate::app::Msg;
-use crate::blitz_fixes::COLLAPSED_BORDER_FIX;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Engine {
@@ -23,15 +22,25 @@ impl View {
     pub fn new(ui: &mut Ui<Msg>, engine: Engine, html: String) -> View {
         match engine {
             Engine::Blitz => View::Blitz(
-                BlitzHtmlView::new(ui, page(engine, html), || Msg::Frame, |event| match event {
-                    BlitzHtmlViewEvent::LinkClicked(href) => Some(Msg::Link(href)),
-                })
+                BlitzHtmlView::new(
+                    ui,
+                    html,
+                    || Msg::Frame,
+                    |event| match event {
+                        BlitzHtmlViewEvent::LinkClicked(href) => Some(Msg::Link(href)),
+                    },
+                )
                 .expect("create the Blitz view"),
             ),
             Engine::Litehtml => View::Litehtml(
-                HtmlView::new(ui, html, || Msg::Frame, |event| match event {
-                    HtmlViewEvent::LinkClicked(href) => Some(Msg::Link(href)),
-                })
+                HtmlView::new(
+                    ui,
+                    html,
+                    || Msg::Frame,
+                    |event| match event {
+                        HtmlViewEvent::LinkClicked(href) => Some(Msg::Link(href)),
+                    },
+                )
                 .expect("create the litehtml view"),
             ),
         }
@@ -39,7 +48,7 @@ impl View {
 
     pub fn load(&self, html: String) {
         match self {
-            View::Blitz(v) => v.load(page(Engine::Blitz, html)),
+            View::Blitz(v) => v.load(html),
             View::Litehtml(v) => v.load(html),
         }
     }
@@ -93,13 +102,5 @@ impl View {
             View::Blitz(v) => v.fill(1),
             View::Litehtml(v) => v.fill(1),
         }
-    }
-}
-
-/// The page as esMail's reading pane would hand it to the engine.
-fn page(engine: Engine, html: String) -> String {
-    match engine {
-        Engine::Blitz => format!("{COLLAPSED_BORDER_FIX}{html}"),
-        Engine::Litehtml => html,
     }
 }

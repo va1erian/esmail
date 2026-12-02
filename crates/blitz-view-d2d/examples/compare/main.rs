@@ -6,9 +6,6 @@ mod app;
 #[cfg(windows)]
 mod bench;
 #[cfg(windows)]
-#[path = "../../../esmail-xui/src/app/blitz_fixes.rs"]
-mod blitz_fixes;
-#[cfg(windows)]
 mod host;
 
 #[cfg(windows)]

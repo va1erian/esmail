@@ -23,11 +23,12 @@ peniko = "0.6"
 kurbo = "0.13"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
 url = "2"
+fontique = { version = "0.11", default-features = false, features = ["system"] }
 
 [dev-dependencies]
 env_logger.workspace = true
 png = "0.17"
-mailparse.workspace = true
+esmail = { path = "../esmail", default-features = false, features = ["native-tls"] }
 # The `compare` example hosts either engine in the same harness.
 litehtml-view-d2d = { path = "../litehtml-view-d2d" }
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_System_Threading", "Win32_System_WindowsProgramming"] }

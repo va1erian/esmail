@@ -5,35 +5,41 @@ use std::sync::Arc;
 
 use anyrender::{ImageRenderer, PaintScene};
 use anyrender_vello_cpu::VelloCpuImageRenderer;
-use blitz_dom::{BaseDocument, DocumentConfig};
+use blitz_dom::{BaseDocument, DocumentConfig, FontContext};
 use blitz_html::HtmlDocument;
+use blitz_traits::net::NetProvider;
 use blitz_traits::shell::{ColorScheme, ShellProvider, Viewport};
 use kurbo::{Affine, Rect};
 use peniko::{Color, Fill};
 
-use crate::net::DataUrlProvider;
+use crate::fixes;
 
 /// Parses `html` and lays it out for a viewport `width`×`height` device
 /// pixels at `scale` device pixels per CSS pixel.
 ///
-/// Laying out at the real size from the start matters: Blitz 0.3.0-beta.2
-/// does not rebuild table boxes a `@media` rule restyled when the viewport
-/// later changes, so a page first laid out at zero width keeps its narrow
-/// layout.
+/// Blitz 0.3.0-beta.2 does not rebuild table boxes a `@media` rule restyled
+/// when the viewport changes, so a document resized across a breakpoint keeps
+/// its old layout: it is built at its real width, and built again when the
+/// width changes.
 pub(crate) fn document(
     html: &str,
     (width, height): (u32, u32),
     scale: f32,
+    fonts: FontContext,
+    net: Arc<dyn NetProvider>,
     shell: Arc<dyn ShellProvider>,
 ) -> BaseDocument {
     let config = DocumentConfig {
         viewport: Some(viewport(width, height, scale)),
         base_url: Some("about:blank".to_string()),
-        net_provider: Some(DataUrlProvider::new()),
+        net_provider: Some(net),
         shell_provider: Some(shell),
+        font_ctx: Some(fonts),
         ..DocumentConfig::default()
     };
-    HtmlDocument::from_html(&as_html(html), config).into_inner()
+    let mut doc = HtmlDocument::from_html(&as_html(html), config).into_inner();
+    doc.add_user_agent_stylesheet(fixes::COLLAPSED_BORDERS);
+    doc
 }
 
 /// A viewport `width`×`height` device pixels at `scale` device pixels per CSS
@@ -59,7 +65,10 @@ fn as_html(html: &str) -> std::borrow::Cow<'_, str> {
 pub(crate) fn content_height(doc: &BaseDocument) -> f32 {
     doc.try_root_element().map_or(0.0, |root| {
         let layout = root.final_layout();
-        layout.size.height.max(layout.scrollable_overflow_rect.bottom)
+        layout
+            .size
+            .height
+            .max(layout.scrollable_overflow_rect.bottom)
     })
 }
 
@@ -96,7 +105,10 @@ impl TileRaster {
         // `width`×`height` below it, so the band is "the viewport scrolled to
         // its top". Its pixel offset in CSS pixels is not always a whole
         // number; Blitz multiplies it back by the same scale.
-        doc.set_viewport_scroll(blitz_dom::Point { x: 0.0, y: top as f64 / scale });
+        doc.set_viewport_scroll(blitz_dom::Point {
+            x: 0.0,
+            y: top as f64 / scale,
+        });
         // `render` leaves the frame's commands in the render context: without
         // this each tile replays every earlier one, and pictures the image
         // cache has since evicted make vello_cpu panic.

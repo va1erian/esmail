@@ -30,9 +30,14 @@ pub enum Msg {
 /// What the harness is waiting for.
 enum Step {
     /// The page to be drawn, then capture it.
-    Screenshot { scrolled: bool },
+    Screenshot {
+        scrolled: bool,
+    },
     /// The page loaded at `since` to be drawn, then run `next`.
-    Bench { since: Instant, next: Pass },
+    Bench {
+        since: Instant,
+        next: Pass,
+    },
     Idle,
 }
 
@@ -94,7 +99,9 @@ fn parse_args() -> std::result::Result<Args, String> {
         }
     }
     if parsed.path.is_empty() {
-        return Err("usage: compare <file.html|file.eml> [--engine blitz|litehtml] [--bench] ...".into());
+        return Err(
+            "usage: compare <file.html|file.eml> [--engine blitz|litehtml] [--bench] ...".into(),
+        );
     }
     Ok(parsed)
 }
@@ -121,7 +128,10 @@ pub(crate) fn main() {
             let view = View::new(ui, args.engine, html.clone());
             ui.set_layout(column![view.fill()]);
             let step = if args.bench {
-                Step::Bench { since: Instant::now(), next: Pass::Wheel }
+                Step::Bench {
+                    since: Instant::now(),
+                    next: Pass::Wheel,
+                }
             } else if args.screenshot.is_some() {
                 Step::Screenshot { scrolled: false }
             } else {
@@ -152,18 +162,12 @@ pub(crate) fn main() {
 
 fn load(path: &str) -> std::result::Result<String, String> {
     let bytes = std::fs::read(path).map_err(|e| format!("cannot read {path}: {e}"))?;
+    // A message goes through esMail's own pipeline (parse, sanitise, inline
+    // `cid:` parts), so both engines see what the reading pane shows.
     if path.ends_with(".eml") {
-        let mail = mailparse::parse_mail(&bytes).map_err(|e| format!("cannot parse {path}: {e}"))?;
-        return find_html(&mail).ok_or_else(|| format!("{path} has no text/html body"));
+        return Ok(esmail::render::render_message(&bytes));
     }
     String::from_utf8(bytes).map_err(|e| format!("{path} is not UTF-8: {e}"))
-}
-
-fn find_html(part: &mailparse::ParsedMail<'_>) -> Option<String> {
-    if part.ctype.mimetype == "text/html" {
-        return part.get_body().ok();
-    }
-    part.subparts.iter().find_map(find_html)
 }
 
 impl win32ui::App for App {
@@ -206,7 +210,10 @@ impl App {
                 match next {
                     Pass::Wheel => {
                         self.view.load(self.html.clone());
-                        self.step = Step::Bench { since: Instant::now(), next: Pass::Jumps };
+                        self.step = Step::Bench {
+                            since: Instant::now(),
+                            next: Pass::Jumps,
+                        };
                     }
                     Pass::Jumps => ui.quit(),
                 }
@@ -247,7 +254,9 @@ impl App {
             encoder.set_color(png::ColorType::Rgba);
             encoder.set_depth(png::BitDepth::Eight);
             let mut writer = encoder.write_header().map_err(|e| e.to_string())?;
-            writer.write_image_data(&image.pixels).map_err(|e| e.to_string())
+            writer
+                .write_image_data(&image.pixels)
+                .map_err(|e| e.to_string())
         });
         match written {
             Ok(()) => eprintln!("compare: wrote {path}"),

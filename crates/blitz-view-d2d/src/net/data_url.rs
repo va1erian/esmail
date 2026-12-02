@@ -1,42 +1,24 @@
-//! What a page may load: `data:` URLs only. esMail rewrites a message's
-//! inline (`cid:`) parts to `data:` URLs before showing it, and remote content
-//! goes through the view's image fetcher, never through Blitz.
-
-use std::sync::Arc;
-
-use blitz_traits::net::{Bytes, NetHandler, NetProvider, Request};
-
-/// Answers `data:` URLs from the URL itself and every other request with
-/// nothing.
-pub(crate) struct DataUrlProvider;
-
-impl DataUrlProvider {
-    pub(crate) fn new() -> Arc<dyn NetProvider> {
-        Arc::new(DataUrlProvider)
-    }
-}
-
-impl NetProvider for DataUrlProvider {
-    fn fetch(&self, _doc_id: usize, request: Request, handler: Box<dyn NetHandler>) {
-        let url = request.url.as_str();
-        // An empty answer rather than none: Blitz holds painting until every
-        // render-blocking style sheet has answered.
-        let body = decode(url).unwrap_or_default();
-        handler.bytes(url.to_string(), Bytes::from(body));
-    }
-}
+//! Decoding `data:` URLs, which esMail rewrites a message's inline (`cid:`)
+//! parts to.
 
 /// The bytes of a `data:` URL (RFC 2397), or `None` when `url` is not one or
 /// is malformed.
-fn decode(url: &str) -> Option<Vec<u8>> {
-    let rest = url.get(..5)?.eq_ignore_ascii_case("data:").then(|| &url[5..])?;
+pub(super) fn decode(url: &str) -> Option<Vec<u8>> {
+    let rest = url
+        .get(..5)?
+        .eq_ignore_ascii_case("data:")
+        .then(|| &url[5..])?;
     let (meta, data) = rest.split_once(',')?;
     let data = data.split_once('#').map_or(data, |(d, _)| d);
     let base64 = meta
         .rsplit_once(';')
         .is_some_and(|(_, b)| b.trim().eq_ignore_ascii_case("base64"));
     let bytes = percent_decode(data);
-    if base64 { base64_decode(&bytes) } else { Some(bytes) }
+    if base64 {
+        base64_decode(&bytes)
+    } else {
+        Some(bytes)
+    }
 }
 
 fn percent_decode(s: &str) -> Vec<u8> {
@@ -45,7 +27,11 @@ fn percent_decode(s: &str) -> Vec<u8> {
     let mut out = Vec::with_capacity(b.len());
     let mut i = 0;
     while i < b.len() {
-        match (b[i], b.get(i + 1).copied().and_then(hex), b.get(i + 2).copied().and_then(hex)) {
+        match (
+            b[i],
+            b.get(i + 1).copied().and_then(hex),
+            b.get(i + 2).copied().and_then(hex),
+        ) {
             (b'%', Some(hi), Some(lo)) => {
                 out.push((hi * 16 + lo) as u8);
                 i += 3;
@@ -102,7 +88,10 @@ mod tests {
 
     #[test]
     fn base64_data_is_decoded() {
-        assert_eq!(decode("data:text/html;base64,PHA+aGk8L3A+").unwrap(), b"<p>hi</p>");
+        assert_eq!(
+            decode("data:text/html;base64,PHA+aGk8L3A+").unwrap(),
+            b"<p>hi</p>"
+        );
     }
 
     #[test]
