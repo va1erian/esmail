@@ -9,7 +9,7 @@ why, and what is left. Open work is tracked as GitHub issues
 
 ## Architecture
 
-Four crates in one workspace:
+The crates in the workspace:
 
 - **`crates/esmail`** — the egui-free core: `imap.rs` (IMAP actor plus a
   second body-worker connection), `idle_watch.rs` (IMAP IDLE push), `smtp.rs`,
@@ -26,6 +26,16 @@ Four crates in one workspace:
 - **`crates/litehtml-view-d2d`** — the message-body webview: [litehtml](https://github.com/va1erian/litehtml-rs)
   layout painted with Direct2D/DirectWrite through win32ui. JS-less by design:
   no legitimate mail client executes JS in email.
+- **`crates/blitz-view-d2d`** — a prototype alternative to `litehtml-view-d2d`
+  with the same API: Blitz lays the page out and rasterises it on an engine
+  thread in 512-device-pixel tiles, which the win32ui widget scrolls as
+  Direct2D bitmaps. Its `compare` example hosts either engine in one harness
+  (`--bench` times scrolling). Selection and `:hover` are not done yet.
+- **`crates/esmail-xui`** — an early port of the frontend to
+  [xui](https://github.com/va1erian/xui) on its Direct2D backend, started from
+  the LazyOS Mail window, with message bodies drawn by Blitz (`xui-blitz`)
+  instead of litehtml. Read path, compose and account setup only; the
+  `blitz_view` example is its counterpart of `litehtml-view-d2d`'s `view`.
 - **`crates/mail-mock-server`** — an in-process IMAP + SMTP server with a
   throwaway TLS CA, used by `crates/esmail/tests/imap_smtp_integration.rs`.
 
