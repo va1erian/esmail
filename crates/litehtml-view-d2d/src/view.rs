@@ -105,6 +105,12 @@ impl<M: Send + 'static> HtmlView<M> {
         self.widget.invalidate();
     }
 
+    /// The vertical scroll offset (device-independent pixels), as clamped by
+    /// the last paint.
+    pub fn scroll(&self) -> f32 {
+        self.widget.widget().borrow().scroll()
+    }
+
     /// The selected text, as a copy should read, or `None` if nothing is
     /// selected.
     pub fn selected_text(&self) -> Option<String> {

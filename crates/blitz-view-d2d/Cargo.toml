@@ -1,0 +1,36 @@
+[package]
+name = "blitz-view-d2d"
+description = "A prototype HTML view that lays out and rasterises pages with Blitz and scrolls them as Direct2D bitmap tiles through win32ui. Internal to this workspace."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+log.workspace = true
+
+# Windows-only: the engine (pinned to the release xui-blitz uses) and the
+# widget host.
+[target.'cfg(windows)'.dependencies]
+win32ui = { git = "https://github.com/va1erian/win32ui.git", branch = "main" }
+blitz-dom = { version = "=0.3.0-beta.2", default-features = false, features = ["svg", "woff", "floats", "system-fonts"] }
+blitz-html = "=0.3.0-beta.2"
+blitz-paint = { version = "=0.3.0-beta.2", default-features = false, features = ["svg"] }
+blitz-traits = { version = "=0.3.0-beta.2", default-features = false }
+anyrender = "0.13"
+anyrender_vello_cpu = "0.17"
+peniko = "0.6"
+kurbo = "0.13"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
+url = "2"
+
+[dev-dependencies]
+env_logger.workspace = true
+png = "0.17"
+mailparse.workspace = true
+# The `compare` example hosts either engine in the same harness.
+litehtml-view-d2d = { path = "../litehtml-view-d2d" }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_System_Threading", "Win32_System_WindowsProgramming"] }
+
+[[example]]
+name = "compare"
