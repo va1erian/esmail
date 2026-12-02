@@ -17,8 +17,9 @@ pub enum BlitzHtmlViewEvent {
     LinkClicked(String),
 }
 
-/// An HTML view hosted in its own win32ui child window. Its API mirrors
-/// `litehtml_view_d2d::HtmlView`, so a host can switch engines.
+/// An HTML view hosted in its own win32ui child window. Its API is the part
+/// of `litehtml_view_d2d::HtmlView` a reading pane uses, so a host can switch
+/// engines; selection is handled inside the view.
 ///
 /// `on_frame` is the app message that tells the host the engine has sent
 /// something new (call [`invalidate`](Self::invalidate) on it), and

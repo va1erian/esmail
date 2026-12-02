@@ -18,6 +18,7 @@ use crate::links::LinkTable;
 use crate::view::BlitzHtmlViewEvent;
 
 mod input;
+
 /// The most tile pixels kept uploaded, in bytes. A typical message fits
 /// whole, so scrolling back never redraws a tile; past it, the tiles
 /// farthest from the viewport go first.
@@ -184,6 +185,12 @@ impl BlitzWidget {
         for id in self.discarded.borrow_mut().drain(..) {
             canvas.forget_image(id);
         }
+        self.receive();
+    }
+
+    /// Takes the engine's output without uploading anything, so input that
+    /// reads the layout (Ctrl+C) need not wait for a paint.
+    fn receive(&self) {
         for (page, output) in self.rx.try_iter() {
             if page != self.page.get() {
                 continue;
@@ -331,6 +338,12 @@ impl BlitzWidget {
         stats.frames += 1;
         stats.incomplete += u64::from(!complete);
         self.stats.set(stats);
+    }
+}
+
+impl Drop for BlitzWidget {
+    fn drop(&mut self) {
+        let _ = self.tx.send(Command::Close);
     }
 }
 
