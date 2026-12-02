@@ -6,6 +6,7 @@ use std::sync::{Arc, mpsc};
 use win32ui::{Custom, Result, Ui};
 
 use crate::engine::{Engine, Wake};
+use crate::net::{ImageFetcher, Images};
 use crate::widget::{BlitzWidget, TileStats};
 
 /// An event raised by a [`BlitzHtmlView`], mapped to the app's message type.
@@ -24,6 +25,7 @@ pub enum BlitzHtmlViewEvent {
 /// `on_event` maps the view's [`BlitzHtmlViewEvent`]s to the app's `Msg`.
 pub struct BlitzHtmlView<M: 'static> {
     widget: Custom<BlitzWidget, M>,
+    images: Arc<Images>,
 }
 
 impl<M: Send + 'static> BlitzHtmlView<M> {
@@ -36,24 +38,38 @@ impl<M: Send + 'static> BlitzHtmlView<M> {
     ) -> Result<BlitzHtmlView<M>> {
         let (tx, rx) = mpsc::channel();
         let (out_tx, out_rx) = mpsc::channel();
+        let images = Images::new();
         let scale = ui.dpi() as f32 / 96.0;
         let proxy = ui.proxy();
         let wake: Wake = Arc::new(move || {
             let _ = proxy.send(on_frame());
         });
-        let widget = Custom::new(ui, BlitzWidget::new(tx.clone(), out_rx, Arc::clone(&wake), scale))?
-            .on_event(on_event);
+        let widget = Custom::new(
+            ui,
+            BlitzWidget::new(tx.clone(), out_rx, Arc::clone(&wake), scale, ui.hwnd()),
+        )?
+        .on_event(on_event);
 
         if let Err(e) = std::thread::Builder::new()
             .name("blitz-d2d-engine".to_string())
-            .spawn(move || Engine::new(tx, out_tx, wake).run(rx))
+            .spawn({
+                let images = Arc::clone(&images);
+                move || Engine::new(tx, out_tx, wake, images).run(rx)
+            })
         {
             log::error!("blitz-view-d2d: could not start the engine thread: {e}");
         }
 
-        let view = BlitzHtmlView { widget };
+        let view = BlitzHtmlView { widget, images };
         view.load(html);
         Ok(view)
+    }
+
+    /// Sets how `http(s)` images are fetched, or `None` (the default) to leave
+    /// them unloaded. The fetcher runs on the view's fetch threads and may
+    /// block. It applies to the next [`load`](Self::load).
+    pub fn set_image_fetcher(&self, fetcher: Option<ImageFetcher>) {
+        self.images.set_fetcher(fetcher);
     }
 
     /// Loads a new page, replacing whatever is currently shown.

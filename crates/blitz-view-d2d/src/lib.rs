@@ -33,11 +33,15 @@
 #![warn(missing_docs)]
 
 mod engine;
+mod fixes;
+mod fonts;
 mod links;
 mod net;
 mod raster;
+mod selection;
 mod view;
 mod widget;
 
+pub use crate::net::ImageFetcher;
 pub use crate::view::{BlitzHtmlView, BlitzHtmlViewEvent};
 pub use crate::widget::TileStats;
