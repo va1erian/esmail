@@ -38,6 +38,9 @@ pub(crate) enum Command {
     Relayout,
     /// Changes the text selection.
     Select(Select),
+    /// The widget is gone. Blitz's own handle on the queue keeps it open,
+    /// so the engine ends on this rather than on the queue closing.
+    Close,
 }
 
 /// What the engine tells the widget.
@@ -134,7 +137,9 @@ impl Engine {
 
     pub(crate) fn run(mut self, rx: Receiver<Command>) {
         while let Ok(first) = rx.recv() {
-            self.apply(std::iter::once(first).chain(rx.try_iter()));
+            if !self.apply(std::iter::once(first).chain(rx.try_iter())) {
+                return;
+            }
             while let Some(index) = self.next_tile(&rx) {
                 self.draw_tile(index);
             }
@@ -145,13 +150,20 @@ impl Engine {
     /// arrived meanwhile: tiles are drawn one at a time so a scroll reorders
     /// the rest at once.
     fn next_tile(&mut self, rx: &Receiver<Command>) -> Option<u32> {
-        self.apply(rx.try_iter());
+        if !self.apply(rx.try_iter()) {
+            return None;
+        }
         self.wanted.pop_front()
     }
 
-    fn apply(&mut self, commands: impl Iterator<Item = Command>) {
+    /// Applies a batch of commands; returns `false` once the widget is gone.
+    fn apply(&mut self, commands: impl Iterator<Item = Command>) -> bool {
         let mut update = Update::None;
         for command in commands {
+            if matches!(command, Command::Close) {
+                self.wanted.clear();
+                return false;
+            }
             update = update.max(self.handle(command));
         }
         match update {
@@ -159,6 +171,7 @@ impl Engine {
             Update::Repaint => self.repaint(),
             Update::Relayout => self.relayout(),
         }
+        true
     }
 
     /// Applies `command`; returns what the page needs redone.
@@ -212,6 +225,7 @@ impl Engine {
                 }
                 None => Update::None,
             },
+            Command::Close => Update::None,
         }
     }
 
@@ -233,6 +247,9 @@ impl Engine {
             ));
         }
         let Some(doc) = &mut self.doc else { return };
+        // Drawing tiles leaves the document scrolled to the last one, which
+        // the new viewport would clamp, asking Blitz for another layout.
+        doc.set_viewport_scroll(blitz_dom::Point { x: 0.0, y: 0.0 });
         doc.set_viewport(raster::viewport(width, height, scale));
         doc.resolve(0.0);
         if doc.has_pending_critical_resources() {

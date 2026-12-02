@@ -50,8 +50,12 @@ impl BlitzWidget {
                 y,
                 button: MouseButton::Left,
                 modifiers,
+            } => {
+                cx.focus();
+                cx.capture();
+                self.press_at(x, y, modifiers, false);
             }
-            | Input::MouseDoubleClick {
+            Input::MouseDoubleClick {
                 x,
                 y,
                 button: MouseButton::Left,
@@ -59,7 +63,7 @@ impl BlitzWidget {
             } => {
                 cx.focus();
                 cx.capture();
-                self.press_at(x, y, modifiers);
+                self.press_at(x, y, modifiers, true);
             }
             Input::MouseMove { x, y, .. } => self.pointer_moved(x, y, cx),
             Input::MouseUp {
@@ -68,10 +72,12 @@ impl BlitzWidget {
                 button: MouseButton::Left,
                 ..
             } => {
-                cx.release_capture();
-                let Some(mut press) = self.press.get() else {
+                // Before releasing capture, which reports CaptureChanged and
+                // so clears `held`: an up without our own press is no click.
+                let Some(mut press) = self.press.get().filter(|p| p.held) else {
                     return;
                 };
+                cx.release_capture();
                 press.held = false;
                 self.press.set(Some(press));
                 if !press.dragged
@@ -105,10 +111,10 @@ impl BlitzWidget {
         }
     }
 
-    /// Starts a selection, counting the clicks of a double or triple click
-    /// (Windows reports the second click as a double click, the third as a
-    /// plain press).
-    fn press_at(&self, x: i32, y: i32, modifiers: Modifiers) {
+    /// Starts a selection, counting the clicks of a double or triple click.
+    /// Windows reports the second click as a double click by its own timing,
+    /// which wins over ours; the third comes as a plain press.
+    fn press_at(&self, x: i32, y: i32, modifiers: Modifiers, double: bool) {
         let (x, y) = self.client_point(x, y);
         let now = Instant::now();
         let clicks = match self.press.get() {
@@ -121,6 +127,7 @@ impl BlitzWidget {
             }
             _ => 1,
         };
+        let clicks = if double { clicks.max(2) } else { clicks };
         self.press.set(Some(Press {
             x,
             y,
@@ -179,6 +186,7 @@ impl BlitzWidget {
     }
 
     fn copy(&self) {
+        self.receive();
         let layout = self.layout.borrow();
         if let Some(text) = layout.as_ref().and_then(|l| l.selection.as_deref()) {
             let _ = win32ui::clipboard::set_text(self.clipboard_owner, text);
