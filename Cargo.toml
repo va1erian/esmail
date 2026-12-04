@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/litehtml-view-d2d", "crates/blitz-view-d2d", "crates/esmail", "crates/esmail-glue", "crates/esmail-win32", "crates/esmail-xui", "crates/mail-mock-server"]
+members = ["crates/litehtml-view-d2d", "crates/esmail", "crates/esmail-glue", "crates/esmail-win32","crates/mail-mock-server"]
 resolver = "3"
 
 [workspace.package]
@@ -129,8 +129,3 @@ lto = true          # Link Time Optimization (further reduces size, increases bu
 codegen-units = 1   # Single codegen unit for better optimization
 panic = "abort"     # No unwinding on panic
 strip = true        # Automatically strip symbols from the binary
-
-# Blitz's DOM and layout with esMail's fixes for real-world mail (see
-# vendor/blitz-dom/ESMAIL-PATCHES.md); same release as the rest of Blitz.
-[patch.crates-io]
-blitz-dom = { path = "vendor/blitz-dom" }

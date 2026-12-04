@@ -110,8 +110,8 @@ jobs:
         env:
           RUST_BACKTRACE: 1
 
-      # The Windows-only crates (the win32 app, the webviews, the xui
-      # prototype) have unit tests that build only here. The simulation suite
+      # The Windows-only crates (the win32 app, the litehtml webview) have
+      # unit tests that build only here. The simulation suite
       # stays ignored: it needs the test CA trusted (see above).
       - name: Test
         run: cargo test --workspace

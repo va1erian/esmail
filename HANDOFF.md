@@ -14,8 +14,6 @@ a short path for the litehtml C++ build).
 cargo check --workspace     # ~2s warm
 cargo test --workspace      # run the whole workspace
 cargo build --release -p esmail-win32
-# the same app with the Blitz reading pane, for A/B:
-cargo build --release -p esmail-win32 --no-default-features --features view-blitz
 ```
 
 The integration suite needs `mail-mock-server`'s test CA trusted once per
@@ -37,19 +35,15 @@ crates/esmail-win32/src/app/ the native Windows frontend
 crates/esmail-glue/           adapters over the core, shared by the win32 and LazyOS apps
                              (re-exported by esmail-win32 as `core_glue`)
 crates/esmail-win32/src/message_list/  the reusable, virtualized message list widget
-crates/esmail-win32/src/app/body_view/  the reading pane's engine: lazywebview (default) or Blitz
-crates/blitz-view-d2d/       the Blitz webview (feature `view-blitz`), kept for A/B until removed
+crates/esmail-win32/src/app/body_view.rs  the reading pane, on lazywebview
 crates/litehtml-view-d2d/    the previous litehtml webview, kept for comparison
-crates/esmail-xui/           an xui frontend prototype
-vendor/blitz-dom/            blitz-dom with esMail's layout fixes (see its ESMAIL-PATCHES.md)
 crates/mail-mock-server/     in-process IMAP + SMTP server for tests
 crates/esmail/tests/fixtures/  redacted .eml test cases (+ README)
 ```
 
 The egui/eframe frontend is **not** in this repository any more; it lives at
 [va1erian/esmail-egui](https://github.com/va1erian/esmail-egui), built on this
-core. A message-body render is measured, and compared with litehtml, with
-`blitz-view-d2d`'s `compare` example.
+core.
 
 ## Verify visual work by looking at it
 

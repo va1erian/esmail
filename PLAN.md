@@ -22,10 +22,9 @@ The crates in the workspace:
 - **`crates/esmail-win32`** — the native Windows frontend on
   [win32ui](https://github.com/va1erian/win32ui): a 3-pane window, compose,
   Drafts/Outbox, accounts/settings, tray + notifications, in `src/app/` over
-  the reusable widgets and `core_glue/` adapters. The reading pane's engine is
-  a build-time feature behind `src/app/body_view/`: `view-lazywebview` (the
-  default) or `view-blitz`, exactly one.
-- **lazywebview** — the default message-body engine:
+  the reusable widgets and `core_glue/` adapters. The reading pane is
+  `src/app/body_view.rs`, on lazywebview.
+- **lazywebview** — the message-body engine:
   [`win32ui-webview`](https://github.com/va1erian/lazywebview), a git
   dependency pinned to a commit. Its `lazywebview` crate lays HTML out into a
   display list on a worker thread; the win32ui control replays it with
@@ -34,52 +33,20 @@ The crates in the workspace:
   (`esmail-attachment:`, `esmail-reconnect:`); a click on any other link
   comes back as refused and shows in the status bar, and a render thread
   that cannot start raises the banner.
-- **`crates/blitz-view-d2d`** — the previous message-body webview, built with
-  `--no-default-features --features view-blitz` for A/B comparison:
-  [Blitz](https://github.com/DioxusLabs/blitz) lays the page out and
-  rasterises it on an engine thread in 512-device-pixel tiles, which the
-  win32ui widget scrolls as Direct2D bitmaps. JS-less by design: no legitimate
-  mail client executes JS in email. Its `compare` example hosts it or
-  litehtml in one harness (`--bench` times scrolling).
-- **`crates/litehtml-view-d2d`** — the previous webview,
+- **`crates/litehtml-view-d2d`** — an earlier webview,
   [litehtml](https://github.com/va1erian/litehtml-rs) layout painted with
-  Direct2D/DirectWrite through win32ui. Same API; kept for comparison.
-- **`vendor/blitz-dom`** — blitz-dom 0.3.0-beta.2 with esMail's layout fixes
-  for mail tables, applied through `[patch.crates-io]`; see its
-  `ESMAIL-PATCHES.md`. Drop it once upstream carries them.
-- **`crates/esmail-xui`** — an early port of the frontend to
-  [xui](https://github.com/va1erian/xui) on its Direct2D backend, started from
-  the LazyOS Mail window, with message bodies drawn by Blitz (`xui-blitz`)
-  instead of litehtml. Read path, compose and account setup only; the
-  `blitz_view` example is its counterpart of `litehtml-view-d2d`'s `view`.
+  Direct2D/DirectWrite through win32ui; kept for comparison (its `view`
+  example renders an `.eml`). JS-less by design: no legitimate mail client
+  executes JS in email.
 - **`crates/mail-mock-server`** — an in-process IMAP + SMTP server with a
   throwaway TLS CA, used by `crates/esmail/tests/imap_smtp_integration.rs`.
 
 ### Webview rendering
 
-`BlitzHtmlView` owns an engine thread holding the (`!Send`) Blitz document.
-The UI thread sends commands (load, viewport, tiles wanted, selection) and
-paints the tiles it gets back.
+The reading pane's rendering is lazywebview's (see its repository); esMail
+hands it sanitised HTML, a colour scheme and, once the user opts in, an
+`ImageFetcher` for remote images. With no fetcher nothing remote is requested.
 
-- Output is stamped with the page it is for; `load()` drops everything older.
-  A tile also carries the layout it was drawn for: a new layout (or selection)
-  leaves the old tiles on screen until their replacements arrive.
-- Tiles are requested nearest the viewport first, below before above, up to a
-  48 MB budget; the visible ones upload at once, the rest one per frame.
-- The document is built at the view's real width, and built again when the
-  width changes: Blitz does not rebuild table boxes a `@media` rule restyles.
-- Remote images go through the host's `ImageFetcher` on four fetch threads,
-  cached per page; with no fetcher nothing remote is requested. `data:` URLs
-  (esMail's inlined `cid:` parts) are decoded in place. The sanitiser has
-  already removed style sheet links and `@import`, so nothing remote blocks
-  the first paint.
-- Links: a `LinkTable` (`href` + client rectangles of every anchor) answers
-  clicks and the hand cursor on the UI thread. Selection runs on the engine
-  through Blitz's selection API, which paints the highlight; the selected text
-  comes back with each layout for Ctrl+C.
-- Fonts: the system's, with Segoe UI Symbol added to the Latin and
-  script-neutral fallbacks (fontique's per-script fallback misses arrows and
-  dingbats).
 - litehtml-view-d2d: a litehtml `Document` borrows the container and cannot be
   stored, so it is built, used and dropped inside one worker call; selection
   and links are geometry tables recorded during the render pass.
