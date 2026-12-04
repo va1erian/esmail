@@ -1,7 +1,8 @@
 //! The engine behind the reading pane, chosen at build time: `view-lazywebview`
 //! (the default) or `view-blitz` (kept for A/B comparison). Both backends offer
-//! the same [`BodyView`], so the reader does not know which one it drives; a
-//! build without `view-blitz` neither compiles nor links Blitz.
+//! the same [`BodyView`], so the reader does not know which one it drives; an
+//! `esmail-win32` built without `view-blitz` neither compiles nor links Blitz
+//! (a workspace build still compiles the `blitz-view-d2d` member itself).
 
 #[cfg(all(feature = "view-lazywebview", feature = "view-blitz"))]
 compile_error!("enable exactly one of the features `view-lazywebview` and `view-blitz`");
@@ -15,9 +16,9 @@ mod lazywebview;
 
 #[cfg(feature = "view-blitz")]
 pub use blitz::BodyView;
+#[cfg(feature = "view-blitz")]
+pub use blitz_view_d2d::ImageFetcher;
 #[cfg(feature = "view-lazywebview")]
 pub use lazywebview::BodyView;
-
-/// How the view gets the bytes of a remote image; both engines take the same
-/// shape, so `core_glue::images::fetch` serves either.
-pub type ImageFetcher = std::sync::Arc<dyn Fn(&str) -> Option<Vec<u8>> + Send + Sync>;
+#[cfg(feature = "view-lazywebview")]
+pub use win32ui_webview::ImageFetcher;

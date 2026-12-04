@@ -11,12 +11,12 @@ pub struct BodyView {
 }
 
 impl BodyView {
-    /// Creates the view showing `html`; frames arrive as `Msg::Frame` and
-    /// clicked links as `Msg::Link`.
-    pub fn new(ui: &mut Ui<Msg>, html: String) -> win32ui::Result<BodyView> {
+    /// Creates the view, empty until the first `load`; frames arrive as
+    /// `Msg::Frame` and clicked links as `Msg::Link`.
+    pub fn new(ui: &mut Ui<Msg>) -> win32ui::Result<BodyView> {
         let view = BlitzHtmlView::new(
             ui,
-            html,
+            String::new(),
             || Msg::Frame,
             |event| match event {
                 BlitzHtmlViewEvent::LinkClicked(href) => Some(Msg::Link(href)),
@@ -25,7 +25,9 @@ impl BodyView {
         Ok(BodyView { view })
     }
 
-    pub fn load(&self, html: String) {
+    /// Blitz reports every link, so `_own_links` (see the lazywebview
+    /// backend) is not needed.
+    pub fn load(&self, html: String, _own_links: &str) {
         self.view.load(html);
     }
 
