@@ -18,6 +18,7 @@ mod accounts;
 mod actions;
 mod args;
 mod bars;
+mod body_view;
 mod chrome;
 mod compose;
 mod composes;

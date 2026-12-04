@@ -5,13 +5,13 @@ use esmail::imap::MailHeader;
 use esmail::render::Attachment;
 use std::sync::Arc;
 
-use blitz_view_d2d::{BlitzHtmlView, BlitzHtmlViewEvent, ImageFetcher};
 use win32ui::prelude::*;
 
 use esmail_win32::core_glue::images;
 use esmail_win32::core_glue::reading::{self, Appearance, Palette};
 
 use super::Msg;
+use super::body_view::{BodyView, ImageFetcher};
 
 /// What the pane shows.
 enum Content {
@@ -23,7 +23,7 @@ enum Content {
 }
 
 pub struct Reader {
-    view: BlitzHtmlView<Msg>,
+    view: BodyView,
     appearance: Appearance,
     content: Content,
     /// Whether remote images are being fetched.
@@ -33,14 +33,7 @@ pub struct Reader {
 impl Reader {
     pub fn new(ui: &mut Ui<Msg>, palette: Palette) -> win32ui::Result<Reader> {
         let appearance = Appearance { palette, original_colours: false };
-        let view = BlitzHtmlView::new(
-            ui,
-            reading::notice("", None, &palette),
-            || Msg::Frame,
-            |event| match event {
-                BlitzHtmlViewEvent::LinkClicked(href) => Some(Msg::Link(href)),
-            },
-        )?;
+        let view = BodyView::new(ui, reading::notice("", None, &palette))?;
         let reader = Reader { view, appearance, content: Content::Notice(String::new(), None), remote_images: false };
         reader.render();
         Ok(reader)
@@ -93,12 +86,14 @@ impl Reader {
         match &self.content {
             Content::Notice(text, action) => {
                 self.view.set_background(color(palette.background));
+                self.view.set_dark(palette.dark);
                 let action = action.as_ref().map(|(label, href)| (label.as_str(), href.as_str()));
                 self.view.load(reading::notice(text, action, palette));
             }
             Content::Message { header, body, attachments } => {
                 let themed = self.appearance.themes_body(body);
                 self.view.set_background(color(self.appearance.page_background(themed)));
+                self.view.set_dark(themed);
                 self.view.load(reading::document(header, body, attachments, palette, themed));
             }
         }
