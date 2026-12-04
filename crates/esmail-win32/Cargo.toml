@@ -23,21 +23,12 @@ tokio.workspace = true
 toml.workspace = true
 ureq = { workspace = true, features = ["rustls"] }
 
-# The engine behind the reading pane, picked at build time; exactly one must be
-# on. `view-blitz` stays for A/B comparison and goes once lazywebview has
-# replaced it (PLAN.md).
-[features]
-default = ["view-lazywebview"]
-view-lazywebview = ["dep:win32ui-webview"]
-view-blitz = ["dep:blitz-view-d2d"]
-
 # Windows-only: the Direct2D/DirectWrite backend, the widget host, and the
 # HTML reading pane.
 [target.'cfg(windows)'.dependencies]
-blitz-view-d2d = { path = "../blitz-view-d2d", optional = true }
 # lazywebview's HTML engine behind its win32ui host, pinned to a commit of
 # their repository.
-win32ui-webview = { git = "https://github.com/va1erian/lazywebview", rev = "f9c6fcf1c665755ef05132a28b11026e25a95c00", optional = true }
+win32ui-webview = { git = "https://github.com/va1erian/lazywebview", rev = "f9c6fcf1c665755ef05132a28b11026e25a95c00" }
 win32ui = { git = "https://github.com/va1erian/win32ui.git", branch = "main" }
 # Attachment save-as/add dialogs.
 rfd.workspace = true

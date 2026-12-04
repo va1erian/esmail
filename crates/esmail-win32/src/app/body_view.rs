@@ -1,12 +1,12 @@
 //! The reading pane on lazywebview (`win32ui-webview`).
 
 use win32ui::prelude::*;
+pub use win32ui_webview::ImageFetcher;
 use win32ui_webview::{ColorScheme, WebView, WebViewEvent};
 
 use esmail_win32::core_glue::links::{ATTACHMENT_SCHEME, RECONNECT_SCHEME};
 
-use super::super::Msg;
-use super::ImageFetcher;
+use super::Msg;
 
 /// esMail's own link schemes, which the header block and notices use. The view
 /// hands clicks on them to `Msg::Link` like web and mail links, so

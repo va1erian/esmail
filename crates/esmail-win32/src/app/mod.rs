@@ -95,10 +95,8 @@ enum Msg {
     NearEnd,
     Link(String),
     /// A click on a link the reading pane does not hand on, made fit to show.
-    #[cfg(feature = "view-lazywebview")]
     LinkRefused(String),
     /// The reading pane could not start drawing.
-    #[cfg(feature = "view-lazywebview")]
     ViewFailed(String),
     SetTheme(ThemeChoice),
     /// View > Original colours.
@@ -295,9 +293,7 @@ impl win32ui::App for App {
                 }
             }
             Msg::Link(href) => self.link_clicked(ui, href),
-            #[cfg(feature = "view-lazywebview")]
             Msg::LinkRefused(shown) => self.set_status(&format!("Blocked a link to \"{shown}\"; only web and mail links are opened.")),
-            #[cfg(feature = "view-lazywebview")]
             Msg::ViewFailed(reason) => self.banner(&format!("The reading pane could not start: {reason}")),
             Msg::AttachmentDone(result) => self.attachment_done(result),
             Msg::SetTheme(choice) => self.choose_theme(ui, choice),
