@@ -22,8 +22,19 @@ The crates in the workspace:
 - **`crates/esmail-win32`** — the native Windows frontend on
   [win32ui](https://github.com/va1erian/win32ui): a 3-pane window, compose,
   Drafts/Outbox, accounts/settings, tray + notifications, in `src/app/` over
-  the reusable widgets and `core_glue/` adapters.
-- **`crates/blitz-view-d2d`** — the message-body webview esmail-win32 uses:
+  the reusable widgets and `core_glue/` adapters. The reading pane's engine is
+  a build-time feature behind `src/app/body_view/`: `view-lazywebview` (the
+  default) or `view-blitz`, exactly one.
+- **lazywebview** — the default message-body engine:
+  [`win32ui-webview`](https://github.com/va1erian/lazywebview), a git
+  dependency pinned to a commit. Its `lazywebview` crate lays HTML out into a
+  display list on a worker thread; the win32ui control replays it with
+  Direct2D/DirectWrite, scrolls, selects and copies. It only reports clicks
+  on web, mail and `tel:` links, so `body_view` carries esMail's own
+  `esmail-attachment:`/`esmail-reconnect:` links through it behind a per-run
+  `tel:` prefix until the host can vet schemes itself.
+- **`crates/blitz-view-d2d`** — the previous message-body webview, built with
+  `--no-default-features --features view-blitz` for A/B comparison:
   [Blitz](https://github.com/DioxusLabs/blitz) lays the page out and
   rasterises it on an engine thread in 512-device-pixel tiles, which the
   win32ui widget scrolls as Direct2D bitmaps. JS-less by design: no legitimate
