@@ -33,7 +33,7 @@ pub struct Reader {
 impl Reader {
     pub fn new(ui: &mut Ui<Msg>, palette: Palette) -> win32ui::Result<Reader> {
         let appearance = Appearance { palette, original_colours: false };
-        let view = BodyView::new(ui, reading::notice("", None, &palette))?;
+        let view = BodyView::new(ui)?;
         let reader = Reader { view, appearance, content: Content::Notice(String::new(), None), remote_images: false };
         reader.render();
         Ok(reader)
@@ -88,13 +88,17 @@ impl Reader {
                 self.view.set_background(color(palette.background));
                 self.view.set_dark(palette.dark);
                 let action = action.as_ref().map(|(label, href)| (label.as_str(), href.as_str()));
-                self.view.load(reading::notice(text, action, palette));
+                let notice = reading::notice(text, action, palette);
+                self.view.load(notice.clone(), &notice);
             }
             Content::Message { header, body, attachments } => {
                 let themed = self.appearance.themes_body(body);
                 self.view.set_background(color(self.appearance.page_background(themed)));
                 self.view.set_dark(themed);
-                self.view.load(reading::document(header, body, attachments, palette, themed));
+                // With no body the document is only what esMail itself writes
+                // in front of the message: the header block and its links.
+                let own = reading::document(header, "", attachments, palette, themed);
+                self.view.load(reading::document(header, body, attachments, palette, themed), &own);
             }
         }
     }

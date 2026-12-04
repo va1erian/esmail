@@ -31,8 +31,10 @@ The crates in the workspace:
   display list on a worker thread; the win32ui control replays it with
   Direct2D/DirectWrite, scrolls, selects and copies. It only reports clicks
   on web, mail and `tel:` links, so `body_view` carries esMail's own
-  `esmail-attachment:`/`esmail-reconnect:` links through it behind a per-run
-  `tel:` prefix until the host can vet schemes itself.
+  `esmail-attachment:`/`esmail-reconnect:` links (only those in the header
+  block or notice it wrote) through it behind a random per-page `tel:` prefix
+  until the host can vet schemes itself; a click on any other scheme is
+  dropped without the "Blocked a link" status Blitz gave.
 - **`crates/blitz-view-d2d`** — the previous message-body webview, built with
   `--no-default-features --features view-blitz` for A/B comparison:
   [Blitz](https://github.com/DioxusLabs/blitz) lays the page out and

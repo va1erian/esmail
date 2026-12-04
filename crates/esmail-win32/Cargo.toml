@@ -39,7 +39,7 @@ blitz-view-d2d = { path = "../blitz-view-d2d", optional = true }
 # repository. `lazywebview` itself only for `ColorScheme`.
 lazywebview = { git = "https://github.com/va1erian/lazywebview", rev = "d4c8f0fd71f94bfc7024f61a8a080535875b620d", optional = true }
 win32ui-webview = { git = "https://github.com/va1erian/lazywebview", rev = "d4c8f0fd71f94bfc7024f61a8a080535875b620d", optional = true }
-win32ui ={ git = "https://github.com/va1erian/win32ui.git", branch = "main" }
+win32ui = { git = "https://github.com/va1erian/win32ui.git", branch = "main" }
 # Attachment save-as/add dialogs.
 rfd.workspace = true
 # The tray icon and its menu.
