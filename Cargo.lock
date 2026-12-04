@@ -1248,7 +1248,6 @@ dependencies = [
  "env_logger",
  "esmail",
  "esmail-glue",
- "lazywebview",
  "log",
  "mail-mock-server",
  "opener",
@@ -2120,7 +2119,7 @@ dependencies = [
 [[package]]
 name = "lazywebview"
 version = "0.1.0"
-source = "git+https://github.com/va1erian/lazywebview?rev=d4c8f0fd71f94bfc7024f61a8a080535875b620d#d4c8f0fd71f94bfc7024f61a8a080535875b620d"
+source = "git+https://github.com/va1erian/lazywebview?rev=04504382f487d8cff79e262dd34b3ffedad17d3b#04504382f487d8cff79e262dd34b3ffedad17d3b"
 dependencies = [
  "cssparser 0.38.0",
  "unicode-linebreak",
@@ -4724,7 +4723,7 @@ dependencies = [
 [[package]]
 name = "win32ui-webview"
 version = "0.1.0"
-source = "git+https://github.com/va1erian/lazywebview?rev=d4c8f0fd71f94bfc7024f61a8a080535875b620d#d4c8f0fd71f94bfc7024f61a8a080535875b620d"
+source = "git+https://github.com/va1erian/lazywebview?rev=04504382f487d8cff79e262dd34b3ffedad17d3b#04504382f487d8cff79e262dd34b3ffedad17d3b"
 dependencies = [
  "lazywebview",
  "win32ui",

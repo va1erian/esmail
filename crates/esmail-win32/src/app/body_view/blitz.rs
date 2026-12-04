@@ -25,9 +25,7 @@ impl BodyView {
         Ok(BodyView { view })
     }
 
-    /// Blitz reports every link, so `_own_links` (see the lazywebview
-    /// backend) is not needed.
-    pub fn load(&self, html: String, _own_links: &str) {
+    pub fn load(&self, html: String) {
         self.view.load(html);
     }
 

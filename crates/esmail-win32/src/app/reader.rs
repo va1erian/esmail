@@ -88,17 +88,13 @@ impl Reader {
                 self.view.set_background(color(palette.background));
                 self.view.set_dark(palette.dark);
                 let action = action.as_ref().map(|(label, href)| (label.as_str(), href.as_str()));
-                let notice = reading::notice(text, action, palette);
-                self.view.load(notice.clone(), &notice);
+                self.view.load(reading::notice(text, action, palette));
             }
             Content::Message { header, body, attachments } => {
                 let themed = self.appearance.themes_body(body);
                 self.view.set_background(color(self.appearance.page_background(themed)));
                 self.view.set_dark(themed);
-                // With no body the document is only what esMail itself writes
-                // in front of the message: the header block and its links.
-                let own = reading::document(header, "", attachments, palette, themed);
-                self.view.load(reading::document(header, body, attachments, palette, themed), &own);
+                self.view.load(reading::document(header, body, attachments, palette, themed));
             }
         }
     }
