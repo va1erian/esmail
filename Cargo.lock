@@ -2119,7 +2119,7 @@ dependencies = [
 [[package]]
 name = "lazywebview"
 version = "0.1.0"
-source = "git+https://github.com/va1erian/lazywebview?rev=06af75c795d7d8055e4a12772d10b46d24c4133c#06af75c795d7d8055e4a12772d10b46d24c4133c"
+source = "git+https://github.com/va1erian/lazywebview?rev=f9c6fcf1c665755ef05132a28b11026e25a95c00#f9c6fcf1c665755ef05132a28b11026e25a95c00"
 dependencies = [
  "cssparser 0.38.0",
  "unicode-linebreak",
@@ -4723,7 +4723,7 @@ dependencies = [
 [[package]]
 name = "win32ui-webview"
 version = "0.1.0"
-source = "git+https://github.com/va1erian/lazywebview?rev=06af75c795d7d8055e4a12772d10b46d24c4133c#06af75c795d7d8055e4a12772d10b46d24c4133c"
+source = "git+https://github.com/va1erian/lazywebview?rev=f9c6fcf1c665755ef05132a28b11026e25a95c00#f9c6fcf1c665755ef05132a28b11026e25a95c00"
 dependencies = [
  "lazywebview",
  "win32ui",
