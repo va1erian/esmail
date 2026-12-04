@@ -29,12 +29,11 @@ The crates in the workspace:
   [`win32ui-webview`](https://github.com/va1erian/lazywebview), a git
   dependency pinned to a commit. Its `lazywebview` crate lays HTML out into a
   display list on a worker thread; the win32ui control replays it with
-  Direct2D/DirectWrite, scrolls, selects and copies. It only reports clicks
-  on web, mail and `tel:` links, so `body_view` carries esMail's own
-  `esmail-attachment:`/`esmail-reconnect:` links (only those in the header
-  block or notice it wrote) through it behind a random per-page `tel:` prefix
-  until the host can vet schemes itself; a click on any other scheme is
-  dropped without the "Blocked a link" status Blitz gave.
+  Direct2D/DirectWrite, scrolls, selects and copies. It hands on clicks on
+  web and mail links and on the schemes `body_view` lists
+  (`esmail-attachment:`, `esmail-reconnect:`); a click on any other link
+  comes back as refused and shows in the status bar, and a render thread
+  that cannot start raises the banner.
 - **`crates/blitz-view-d2d`** — the previous message-body webview, built with
   `--no-default-features --features view-blitz` for A/B comparison:
   [Blitz](https://github.com/DioxusLabs/blitz) lays the page out and
